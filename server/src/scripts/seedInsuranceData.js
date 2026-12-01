@@ -18,7 +18,7 @@ async function upsertById(collection, records, idField) {
   const operations = records.map((record) => ({
     replaceOne: {
       filter: { [idField]: record[idField] },
-      replacement: { ...record, updatedAt: new Date() },
+      replacement: { ...record, tenantId: 'undercover', updatedAt: new Date() },
       upsert: true,
     },
   }));
