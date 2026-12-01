@@ -1,0 +1,22 @@
+{
+  "name": "ai-rag-server",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": { "dev": "node --watch src/index.js", "start": "node src/index.js" },
+  "dependencies": {
+    "@ai-sdk/openai": "^2.0.0",
+    "@huggingface/transformers": "^3.7.2",
+    "ai": "^6.0.0",
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.7",
+    "express": "^5.1.0",
+    "express-rate-limit": "^7.5.0",
+    "helmet": "^8.1.0",
+    "mongodb": "^6.17.0",
+    "mammoth": "^1.9.1",
+    "multer": "^2.0.2",
+    "pdf-parse": "1.1.1",
+    "zod": "^3.25.0"
+  }
+}

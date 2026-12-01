@@ -1,0 +1,108 @@
+import { ObjectId } from 'mongodb';
+import { getDatabase } from './db.js';
+import { embedText } from './embeddings.js';
+import { config } from './config.js';
+
+const CHUNK_SIZE = 1100;
+const CHUNK_OVERLAP = 160;
+
+export function splitIntoChunks(text) {
+  const clean = text.replace(/\r/g, '').replace(/[ \t]+/g, ' ').replace(/\n{3,}/g, '\n\n').trim();
+  const chunks = [];
+  let start = 0;
+  while (start < clean.length) {
+    let end = Math.min(start + CHUNK_SIZE, clean.length);
+    if (end < clean.length) {
+      const boundary = clean.lastIndexOf(' ', end);
+      if (boundary > start + CHUNK_SIZE * 0.65) end = boundary;
+    }
+    const content = clean.slice(start, end).trim();
+    if (content.length > 40) chunks.push(content);
+    if (end >= clean.length) break;
+    start = Math.max(end - CHUNK_OVERLAP, start + 1);
+  }
+  return chunks;
+}
+
+export async function indexDocument({ filename, text, mimeType }) {
+  const db = getDatabase();
+  const chunks = splitIntoChunks(text);
+  if (!chunks.length) throw new Error('No readable text was found in this file.');
+
+  const documentId = new ObjectId();
+  const docs = [];
+  for (let index = 0; index < chunks.length; index += 1) {
+    const embedding = await embedText(chunks[index]);
+    docs.push({
+      documentId,
+      source: filename,
+      chunkIndex: index,
+      content: chunks[index],
+      embedding,
+      mimeType,
+      createdAt: new Date(),
+    });
+  }
+
+  await db.collection('chunks').insertMany(docs);
+  await db.collection('documents').insertOne({
+    _id: documentId,
+    filename,
+    mimeType,
+    chunks: docs.length,
+    characters: text.length,
+    createdAt: new Date(),
+  });
+  return { documentId: documentId.toString(), chunks: docs.length };
+}
+
+function cosineSimilarity(a, b) {
+  let dot = 0;
+  let normA = 0;
+  let normB = 0;
+  for (let i = 0; i < a.length; i += 1) {
+    dot += a[i] * b[i];
+    normA += a[i] * a[i];
+    normB += b[i] * b[i];
+  }
+  return dot / (Math.sqrt(normA) * Math.sqrt(normB) || 1);
+}
+
+export async function retrieveContext(question, limit = 5) {
+  const db = getDatabase();
+  const queryVector = await embedText(question);
+  try {
+    const matches = await db.collection('chunks').aggregate([
+      { $vectorSearch: {
+        index: config.vectorIndex,
+        path: 'embedding',
+        queryVector,
+        numCandidates: 100,
+        limit,
+      } },
+      { $project: { content: 1, source: 1, chunkIndex: 1, score: { $meta: 'vectorSearchScore' } } },
+    ]).toArray();
+    return matches.map((item) => ({ ...item, score: item.score ?? 0 }));
+  } catch (error) {
+    // Helpful for local development before the Atlas Vector Search index is created.
+    if (!/index|vectorSearch|PlanExecutor|Search index/i.test(error.message || '')) throw error;
+    console.warn('Atlas Vector Search index unavailable; using a small local cosine-search fallback.');
+    const candidates = await db.collection('chunks')
+      .find({}, { projection: { content: 1, source: 1, chunkIndex: 1, embedding: 1 } })
+      .limit(2000).toArray();
+    return candidates
+      .map((item) => ({ ...item, score: cosineSimilarity(queryVector, item.embedding || []) }))
+      .sort((a, b) => b.score - a.score)
+      .slice(0, limit)
+      .map(({ content, source, chunkIndex, score }) => ({ content, source, chunkIndex, score }));
+  }
+}
+
+export async function deleteDocument(id) {
+  if (!ObjectId.isValid(id)) return false;
+  const db = getDatabase();
+  const _id = new ObjectId(id);
+  const result = await db.collection('documents').deleteOne({ _id });
+  if (result.deletedCount) await db.collection('chunks').deleteMany({ documentId: _id });
+  return result.deletedCount > 0;
+}

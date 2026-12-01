@@ -1,0 +1,28 @@
+import { MongoClient } from 'mongodb';
+import { config } from './config.js';
+
+let client;
+let database;
+
+export async function connectDatabase() {
+  if (!config.mongoUri) throw new Error('MONGODB_URI is missing. Add it to server/.env.');
+  client = new MongoClient(config.mongoUri, { maxPoolSize: 20, minPoolSize: 1 });
+  await client.connect();
+  database = client.db(config.mongoDb);
+  await Promise.all([
+    database.collection('documents').createIndex({ createdAt: -1 }),
+    database.collection('chunks').createIndex({ documentId: 1 }),
+    database.collection('chunks').createIndex({ source: 1 }),
+  ]);
+  console.log('Connected to MongoDB:', config.mongoDb);
+  return database;
+}
+
+export function getDatabase() {
+  if (!database) throw new Error('Database is not connected yet.');
+  return database;
+}
+
+export async function closeDatabase() {
+  if (client) await client.close();
+}
