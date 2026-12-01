@@ -4,9 +4,48 @@ import { streamText } from 'ai';
 import { config } from '../config.js';
 import { retrieveInsuranceContext } from '../rag.js';
 import { ObjectId } from 'mongodb';
+import multer from 'multer';
+import { extractText } from '../extractText.js';
 import { getDatabase } from '../db.js';
 
 const router = Router();
+const attachmentUpload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 10 * 1024 * 1024, files: 1 },
+  fileFilter: (_req, file, callback) => {
+    const allowed = /\\.(pdf|docx|txt|md)$/i.test(file.originalname);
+    callback(allowed ? null : new Error('Only PDF, DOCX, TXT and MD files are supported.'), allowed);
+  },
+});
+
+// Conversation attachments are private to the signed-in user and are never
+// added to the shared insurance knowledge base.
+router.post('/attachments', attachmentUpload.single('file'), async (req, res, next) => {
+  try {
+    if (!ObjectId.isValid(req.body?.conversationId || '')) return res.status(400).json({ error: 'Create or select a conversation before attaching a file.' });
+    if (!req.file) return res.status(400).json({ error: 'Choose a file to upload.' });
+    const db = getDatabase();
+    const conversationId = new ObjectId(req.body.conversationId);
+    const conversation = await db.collection('conversations').findOne({
+      _id: conversationId, userId: new ObjectId(req.user.sub),
+    });
+    if (!conversation) return res.status(404).json({ error: 'Conversation not found.' });
+    const extractedText = await extractText(req.file);
+    if (!extractedText.trim()) return res.status(422).json({ error: 'No readable text was found. Scanned PDFs need OCR, which is not enabled yet.' });
+    if (extractedText.length > 120000) return res.status(413).json({ error: 'This file contains too much text. Please upload a smaller document (maximum 120,000 extracted characters).' });
+    const attachment = {
+      conversationId, userId: new ObjectId(req.user.sub),
+      filename: req.file.originalname, mimeType: req.file.mimetype,
+      size: req.file.size, text: extractedText.slice(0, 120000),
+      createdAt: new Date(),
+    };
+    const result = await db.collection('chat_attachments').insertOne(attachment);
+    res.status(201).json({
+      attachment: { id: result.insertedId.toString(), filename: attachment.filename, size: attachment.size },
+      message: 'File is ready to use in this conversation.',
+    });
+  } catch (error) { next(error); }
+});
 const openrouter = config.openRouterKey
   ? createOpenAI({
       baseURL: 'https://openrouter.ai/api/v1',
@@ -20,6 +59,7 @@ router.post('/', async (req, res, next) => {
     if (!openrouter) return res.status(503).json({ error: 'OpenRouter is not configured. Add OPENROUTER_API_KEY to server/.env and restart the API.' });
     const messages = Array.isArray(req.body?.messages) ? req.body.messages : [];
     const conversationId = req.body?.conversationId;
+    const attachmentIds = Array.isArray(req.body?.attachmentIds) ? req.body.attachmentIds.slice(0, 3) : [];
     if (!ObjectId.isValid(conversationId || '')) return res.status(400).json({ error: 'A valid conversation is required.' });
     const db = getDatabase();
     const conversationObjectId = new ObjectId(conversationId);
@@ -31,7 +71,18 @@ router.post('/', async (req, res, next) => {
     if (!question) return res.status(400).json({ error: 'Please enter a question.' });
     if (question.length > 8000) return res.status(413).json({ error: 'Your question is too long. Please keep it under 8,000 characters.' });
 
-    await db.collection('messages').insertOne({ conversationId: conversationObjectId, role: 'user', text: question, createdAt: new Date() });
+    const attachments = attachmentIds.filter(ObjectId.isValid).map((id) => new ObjectId(id));
+    const privateAttachments = attachments.length
+      ? await db.collection('chat_attachments').find({
+          _id: { $in: attachments }, conversationId: conversationObjectId, userId: new ObjectId(req.user.sub),
+        }).toArray()
+      : [];
+    if (privateAttachments.length !== attachments.length) return res.status(400).json({ error: 'One or more attached files are invalid or do not belong to this conversation.' });
+    const attachmentMetadata = privateAttachments.map(({ _id, filename, size }) => ({ id: _id.toString(), filename, size }));
+    await db.collection('messages').insertOne({
+      conversationId: conversationObjectId, role: 'user', text: question,
+      attachments: attachmentMetadata, createdAt: new Date(),
+    });
     if (conversation.title === 'New conversation') await db.collection('conversations').updateOne({ _id: conversationObjectId }, { $set: { title: question.slice(0, 72), updatedAt: new Date() } });
 
     // Only customer-visible policy knowledge is retrieved here. Staff-only
@@ -39,6 +90,7 @@ router.post('/', async (req, res, next) => {
     console.log('Chat request received; starting insurance retrieval.');
     const retrieved = await retrieveInsuranceContext(question, 5);
     console.log('Chat retrieval completed with', retrieved.length, 'context chunks; requesting model response.');
+    const privateFileContext = privateAttachments.map((file) => 'USER-UPLOADED FILE: ' + file.filename + '\\n' + file.text).join('\\n\\n--- PRIVATE FILE ---\\n\\n');
     const context = retrieved.length
       ? retrieved.map((item, index) => '[Source ' + (index + 1) + ': ' + item.source + ' | relevance ' + Number(item.score).toFixed(3) + ']\n' + item.content).join('\n\n---\n\n')
       : 'No matching customer-visible insurance document passages were found.';
