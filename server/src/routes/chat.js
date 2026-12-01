@@ -3,6 +3,8 @@ import { createOpenAI } from '@ai-sdk/openai';
 import { streamText } from 'ai';
 import { config } from '../config.js';
 import { retrieveInsuranceContext } from '../rag.js';
+import { ObjectId } from 'mongodb';
+import { getDatabase } from '../db.js';
 
 const router = Router();
 const openrouter = config.openRouterKey
@@ -17,11 +19,20 @@ router.post('/', async (req, res, next) => {
   try {
     if (!openrouter) return res.status(503).json({ error: 'OpenRouter is not configured. Add OPENROUTER_API_KEY to server/.env and restart the API.' });
     const messages = Array.isArray(req.body?.messages) ? req.body.messages : [];
+    const conversationId = req.body?.conversationId;
+    if (!ObjectId.isValid(conversationId || '')) return res.status(400).json({ error: 'A valid conversation is required.' });
+    const db = getDatabase();
+    const conversationObjectId = new ObjectId(conversationId);
+    const conversation = await db.collection('conversations').findOne({ _id: conversationObjectId, userId: new ObjectId(req.user.sub) });
+    if (!conversation) return res.status(404).json({ error: 'Conversation not found.' });
     const latestUserMessage = [...messages].reverse().find((message) => message.role === 'user');
     const question = (latestUserMessage?.parts || []).filter((part) => part.type === 'text').map((part) => part.text).join('\n').trim()
       || latestUserMessage?.content?.trim() || '';
     if (!question) return res.status(400).json({ error: 'Please enter a question.' });
     if (question.length > 8000) return res.status(413).json({ error: 'Your question is too long. Please keep it under 8,000 characters.' });
+
+    await db.collection('messages').insertOne({ conversationId: conversationObjectId, role: 'user', text: question, createdAt: new Date() });
+    if (conversation.title === 'New conversation') await db.collection('conversations').updateOne({ _id: conversationObjectId }, { $set: { title: question.slice(0, 72), updatedAt: new Date() } });
 
     // Only customer-visible policy knowledge is retrieved here. Staff-only
     // manuals and private customer/policy/claim records are not exposed.
@@ -71,11 +82,15 @@ ${context}`,
     res.setHeader('Cache-Control', 'no-cache, no-transform');
     res.setHeader('Connection', 'keep-alive');
     res.setHeader('X-Accel-Buffering', 'no');
+    let assistantText = '';
     for await (const chunk of result.textStream) {
       if (res.writableEnded) break;
+      assistantText += chunk;
       res.write(chunk);
     }
     res.end();
+    if (assistantText.trim()) await db.collection('messages').insertOne({ conversationId: conversationObjectId, role: 'assistant', text: assistantText, createdAt: new Date() });
+    await db.collection('conversations').updateOne({ _id: conversationObjectId }, { $set: { updatedAt: new Date() } });
     console.log('Chat response stream completed.');
   } catch (error) {
     console.error('Chat request failed:', error.message);
