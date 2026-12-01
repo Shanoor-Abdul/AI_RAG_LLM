@@ -30,6 +30,14 @@ Node.js + Express API
               +-- MongoDB Atlas Vector Search
 ```
 
+## Chat file attachments and answer behavior
+
+- Signed-in users can attach up to 3 PDF, DOCX, TXT, or MD files to a conversation (10 MB per file).
+- The API extracts text and stores it in a private `chat_attachments` collection scoped to the authenticated user and conversation. Files are not added to the shared insurer knowledge base.
+- Attached file content remains available to follow-up questions in that conversation. Each file is limited to 40,000 extracted characters.
+- Scanned PDFs are not supported until OCR is added.
+- The assistant distinguishes user-provided files from official insurer knowledge and is instructed to keep simple product-availability answers concise.
+
 ## GitHub data vs database data
 
 ### Keep in Git
