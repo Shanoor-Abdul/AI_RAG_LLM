@@ -52,6 +52,16 @@ export async function indexDocument({ filename, text, mimeType, uploadedBy }) {
     }
     await db.collection('knowledge_chunks').insertMany(indexedChunks);
     await db.collection('knowledge_documents').insertOne(metadata);
+    // A same-name upload is treated as a replacement. Keep the old version
+    // until the new chunks and metadata have been stored successfully.
+    const previous = await db.collection('knowledge_documents')
+      .find({ _id: { $ne: documentId }, tenantId: INSURANCE_TENANT_ID, filename })
+      .project({ _id: 1 }).toArray();
+    if (previous.length) {
+      const previousIds = previous.map((item) => item._id);
+      await db.collection('knowledge_chunks').deleteMany({ documentId: { $in: previousIds }, tenantId: INSURANCE_TENANT_ID });
+      await db.collection('knowledge_documents').deleteMany({ _id: { $in: previousIds }, tenantId: INSURANCE_TENANT_ID });
+    }
     return { documentId: documentId.toString(), chunks: indexedChunks.length };
   } catch (error) {
     await db.collection('knowledge_chunks').deleteMany({ documentId });
