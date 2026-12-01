@@ -6,6 +6,12 @@ import { config } from './config.js';
 const CHUNK_SIZE = 1100;
 const CHUNK_OVERLAP = 160;
 
+// This demo currently serves one seeded insurer. Never take this tenant ID
+// from the browser; replace it with a verified tenant from authentication
+// before enabling multiple tenants.
+const INSURANCE_TENANT_ID = 'undercover';
+const CUSTOMER_VISIBLE_DOCUMENTS = ['customer_and_staff'];
+
 export function splitIntoChunks(text) {
   const clean = text.replace(/\r/g, '').replace(/[ \t]+/g, ' ').replace(/\n{3,}/g, '\n\n').trim();
   const chunks = [];
@@ -68,6 +74,60 @@ function cosineSimilarity(a, b) {
   return dot / (Math.sqrt(normA) * Math.sqrt(normB) || 1);
 }
 
+// Retrieve only approved customer-visible insurance knowledge. Staff-only
+// manuals and internal knowledge facts are deliberately excluded from chat.
+export async function retrieveInsuranceContext(question, limit = 5) {
+  const db = getDatabase();
+  const collection = db.collection('knowledge_chunks');
+  const queryVector = await embedText(question);
+  const accessFilter = {
+    tenantId: INSURANCE_TENANT_ID,
+    visibility: { $in: CUSTOMER_VISIBLE_DOCUMENTS },
+  };
+
+  try {
+    const matches = await collection.aggregate([
+      {
+        $vectorSearch: {
+          index: config.vectorIndex,
+          path: 'embedding',
+          queryVector,
+          numCandidates: Math.max(100, limit * 20),
+          limit,
+          filter: accessFilter,
+        },
+      },
+      {
+        $project: {
+          _id: 0,
+          content: 1,
+          source: 1,
+          chunkIndex: 1,
+          score: { $meta: 'vectorSearchScore' },
+        },
+      },
+    ]).toArray();
+
+    return matches.map((item) => ({ ...item, score: item.score ?? 0 }));
+  } catch (error) {
+    if (!/index|vectorSearch|PlanExecutor|Search index/i.test(error.message || '')) throw error;
+
+    console.warn('Insurance Vector Search unavailable; using filtered local cosine-search fallback.');
+    const candidates = await collection
+      .find(accessFilter, { projection: { _id: 0, content: 1, source: 1, chunkIndex: 1, embedding: 1 } })
+      .limit(2000)
+      .toArray();
+
+    return candidates
+      .filter((item) => Array.isArray(item.embedding) && item.embedding.length === queryVector.length)
+      .map((item) => ({ ...item, score: cosineSimilarity(queryVector, item.embedding) }))
+      .sort((a, b) => b.score - a.score)
+      .slice(0, limit)
+      .map(({ content, source, chunkIndex, score }) => ({ content, source, chunkIndex, score }));
+  }
+}
+
+// Legacy retrieval for documents uploaded through the original generic RAG flow.
 export async function retrieveContext(question, limit = 5) {
   const db = getDatabase();
   const queryVector = await embedText(question);
@@ -84,14 +144,14 @@ export async function retrieveContext(question, limit = 5) {
     ]).toArray();
     return matches.map((item) => ({ ...item, score: item.score ?? 0 }));
   } catch (error) {
-    // Helpful for local development before the Atlas Vector Search index is created.
     if (!/index|vectorSearch|PlanExecutor|Search index/i.test(error.message || '')) throw error;
-    console.warn('Atlas Vector Search index unavailable; using a small local cosine-search fallback.');
+    console.warn('Generic document Vector Search unavailable; using a small local cosine-search fallback.');
     const candidates = await db.collection('chunks')
       .find({}, { projection: { content: 1, source: 1, chunkIndex: 1, embedding: 1 } })
       .limit(2000).toArray();
     return candidates
-      .map((item) => ({ ...item, score: cosineSimilarity(queryVector, item.embedding || []) }))
+      .filter((item) => Array.isArray(item.embedding) && item.embedding.length === queryVector.length)
+      .map((item) => ({ ...item, score: cosineSimilarity(queryVector, item.embedding) }))
       .sort((a, b) => b.score - a.score)
       .slice(0, limit)
       .map(({ content, source, chunkIndex, score }) => ({ content, source, chunkIndex, score }));
