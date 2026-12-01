@@ -27,3 +27,57 @@
 .conversation-list{display:flex;flex-direction:column;gap:4px;overflow-y:auto;max-height:38vh}.conversation-item{border:1px solid transparent;background:transparent;color:#aebbd3;text-align:left;border-radius:8px;padding:10px;font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.conversation-item:hover,.conversation-item.active{background:#1b2740;border-color:#344366;color:#f0f3ff}.admin-label{margin-top:22px}.sidebar .account-panel{display:flex;align-items:center;gap:8px;border-top:1px solid #20283a;padding:15px 2px 0;margin-top:18px}.account-panel>div{min-width:0;flex:1;display:flex;flex-direction:column;gap:4px}.account-panel strong{font-size:11px;color:#e3e9f7;overflow:hidden;text-overflow:ellipsis}.account-panel small{font-size:9px;color:#8190ac;overflow:hidden;text-overflow:ellipsis}.account-panel button{border:1px solid #34415d;background:#172238;color:#9eacc7;border-radius:8px;width:32px;height:32px;display:grid;place-items:center}.account-panel button svg{width:15px}.compact-welcome{margin-top:12vh}.compact-welcome>p{max-width:460px}
 @media(max-width:760px){.conversation-list{max-height:150px}.sidebar .account-panel{margin-top:12px}.compact-welcome{margin-top:5vh}}
 @media(max-width:540px){.conversation-list{max-height:105px}.sidebar .account-panel{padding-top:10px}.admin-label{margin-top:12px}}
+
+
+/* Keep the account identity anchored at the bottom of the desktop sidebar.
+   The conversation history gets a bounded, independently scrollable area. */
+@media (min-width: 541px) {
+  .sidebar {
+    height: 100vh;
+    min-height: 0;
+    position: sticky;
+    top: 0;
+    overflow: hidden;
+  }
+  .conversation-list {
+    flex: 0 1 280px;
+    min-height: 0;
+    max-height: min(38vh, 280px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+    scrollbar-color: #394866 transparent;
+  }
+  .document-list {
+    flex: 0 1 auto;
+    max-height: min(18vh, 150px);
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+    scrollbar-color: #394866 transparent;
+  }
+  .sidebar-bottom {
+    flex-shrink: 0;
+    margin-top: auto;
+  }
+  .sidebar .account-panel {
+    flex-shrink: 0;
+    margin-top: 12px;
+  }
+}
+@media (max-width: 540px) {
+  .sidebar {
+    height: auto;
+    min-height: 0;
+    position: static;
+    overflow: visible;
+  }
+  .conversation-list {
+    flex: none;
+    max-height: 175px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  .sidebar .account-panel {
+    margin-top: 12px;
+  }
+}
