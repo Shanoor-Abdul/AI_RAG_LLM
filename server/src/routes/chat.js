@@ -148,7 +148,7 @@ ${context}
 USER-PROVIDED PRIVATE FILES (available only in this conversation):
 ${privateFileContext || 'No files were attached to this question.'}
 
-ANSWER STYLE FOR PRODUCT AVAILABILITY:
+PRODUCT SCOPE:\n- This UnderCover demo currently offers travel insurance only. Motor/auto insurance is not offered.\n\nANSWER STYLE FOR PRODUCT AVAILABILITY:
 - Be precise and concise. Answer the exact question in the first sentence.
 - If the available insurer information shows that a requested product type is not offered (for example, motor insurance when the insurer offers travel insurance only), say directly: "We currently offer travel insurance policies only. Motor insurance policies are not available at this time."
 - Do not list unrelated covered benefits, exclusions, examples, or alternative products unless the customer asks.
