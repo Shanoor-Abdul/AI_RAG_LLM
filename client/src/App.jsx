@@ -18,9 +18,28 @@ function Icon({ name }) {
   return <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{paths[name]}</svg>;
 }
 
-function MessageText({ message }) {
+function MessageText({ message, onAsk }) {
   const text = (message.parts || []).filter((part) => part.type === 'text').map((part) => part.text).join('');
-  return <div className="message-text">{text}</div>;
+  const isAssistant = message.role === 'assistant';
+  const isPlanAnswer = isAssistant && /economy|premium|first|insurance plan/i.test(text);
+  const suggestions = isPlanAnswer
+    ? ['Compare the plans in a simple way', 'What add-ons can I choose?', 'Help me understand the deductibles']
+    : isAssistant
+      ? ['Can you explain that more simply?', 'What should I know next?']
+      : [];
+
+  return (
+    <div className="message-content">
+      <div className="message-text">{text}</div>
+      {suggestions.length > 0 && (
+        <div className="follow-up-actions" aria-label="Suggested follow-up questions">
+          {suggestions.map((suggestion) => (
+            <button type="button" key={suggestion} onClick={() => onAsk(suggestion)}>{suggestion}<span aria-hidden="true"> ↗</span></button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
 }
 
 export default function App() {
@@ -144,7 +163,7 @@ export default function App() {
               {messages.map((message) => (
                 <article className={'message ' + (message.role === 'user' ? 'user-message' : 'assistant-message')} key={message.id}>
                   <div className="avatar">{message.role === 'user' ? 'YOU' : <Icon name="bot" />}</div>
-                  <div className="message-body"><div className="message-author">{message.role === 'user' ? 'You' : 'Atlas AI'}</div><MessageText message={message} /></div>
+                  <div className="message-body"><div className="message-author">{message.role === 'user' ? 'You' : 'Atlas AI'}</div><MessageText message={message} onAsk={(text) => { if (!busy) sendMessage({ text }); }} /></div>
                 </article>
               ))}
               {busy && <div className="thinking"><span /><span /><span /> <small>Thinking with your knowledge base…</small></div>}
