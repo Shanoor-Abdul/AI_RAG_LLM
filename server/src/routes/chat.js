@@ -13,7 +13,7 @@ const attachmentUpload = multer({
   storage: multer.memoryStorage(),
   limits: { fileSize: 10 * 1024 * 1024, files: 1 },
   fileFilter: (_req, file, callback) => {
-    const allowed = /\\.(pdf|docx|txt|md)$/i.test(file.originalname);
+    const allowed = /\.(pdf|docx|txt|md)$/i.test(file.originalname);
     callback(allowed ? null : new Error('Only PDF, DOCX, TXT and MD files are supported.'), allowed);
   },
 });
@@ -90,7 +90,7 @@ router.post('/', async (req, res, next) => {
     console.log('Chat request received; starting insurance retrieval.');
     const retrieved = await retrieveInsuranceContext(question, 5);
     console.log('Chat retrieval completed with', retrieved.length, 'context chunks; requesting model response.');
-    const privateFileContext = privateAttachments.map((file) => 'USER-UPLOADED FILE: ' + file.filename + '\\n' + file.text).join('\\n\\n--- PRIVATE FILE ---\\n\\n');
+    const privateFileContext = privateAttachments.map((file) => 'USER-UPLOADED FILE: ' + file.filename + '\n' + file.text).join('\n\n--- PRIVATE FILE ---\n\n');
     const context = retrieved.length
       ? retrieved.map((item, index) => '[Source ' + (index + 1) + ': ' + item.source + ' | relevance ' + Number(item.score).toFixed(3) + ']\n' + item.content).join('\n\n---\n\n')
       : 'No matching customer-visible insurance document passages were found.';
