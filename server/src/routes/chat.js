@@ -50,6 +50,17 @@ router.post('/attachments', attachmentUpload.single('file'), async (req, res, ne
     });
   } catch (error) { next(error); }
 });
+router.delete('/attachments/:id', async (req, res, next) => {
+  try {
+    if (!ObjectId.isValid(req.params.id)) return res.status(400).json({ error: 'Invalid attachment ID.' });
+    const result = await getDatabase().collection('chat_attachments').deleteOne({
+      _id: new ObjectId(req.params.id), userId: new ObjectId(req.user.sub),
+    });
+    if (!result.deletedCount) return res.status(404).json({ error: 'Attachment not found.' });
+    res.json({ message: 'Attachment removed from this conversation.' });
+  } catch (error) { next(error); }
+});
+
 const openrouter = config.openRouterKey
   ? createOpenAI({
       baseURL: 'https://openrouter.ai/api/v1',
