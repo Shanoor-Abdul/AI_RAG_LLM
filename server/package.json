@@ -3,7 +3,11 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "scripts": { "dev": "node --watch src/index.js", "start": "node src/index.js" },
+  "scripts": {
+    "dev": "node --watch src/index.js",
+    "start": "node src/index.js",
+    "seed:insurance": "node src/scripts/seedInsuranceData.js"
+  },
   "dependencies": {
     "@ai-sdk/openai": "^3.0.0",
     "@huggingface/transformers": "^3.7.2",
