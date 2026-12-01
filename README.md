@@ -167,3 +167,4 @@ The AI may summarize evidence and suggest a decision for a human handler. It mus
 - Scanned PDFs require OCR.
 - Add background jobs for large imports and document re-indexing.
 - Add tests that verify evaluation and security fixtures are never imported into production collections.
+
