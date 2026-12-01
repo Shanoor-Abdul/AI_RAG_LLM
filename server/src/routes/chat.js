@@ -25,7 +25,9 @@ router.post('/', async (req, res, next) => {
 
     // Only customer-visible policy knowledge is retrieved here. Staff-only
     // manuals and private customer/policy/claim records are not exposed.
+    console.log('Chat request received; starting insurance retrieval.');
     const retrieved = await retrieveInsuranceContext(question, 5);
+    console.log('Chat retrieval completed with', retrieved.length, 'context chunks; requesting model response.');
     const context = retrieved.length
       ? retrieved.map((item, index) => '[Source ' + (index + 1) + ': ' + item.source + ' | relevance ' + Number(item.score).toFixed(3) + ']\n' + item.content).join('\n\n---\n\n')
       : 'No matching customer-visible insurance document passages were found.';
@@ -62,7 +64,9 @@ ${context}`,
       res.write(chunk);
     }
     res.end();
+    console.log('Chat response stream completed.');
   } catch (error) {
+    console.error('Chat request failed:', error.message);
     if (res.headersSent) return res.end();
     next(error);
   }
