@@ -6,6 +6,9 @@ import { config } from './config.js';
 import { connectDatabase, closeDatabase } from './db.js';
 import documentsRouter from './routes/documents.js';
 import chatRouter from './routes/chat.js';
+import authRouter from './routes/auth.js';
+import conversationsRouter from './routes/conversations.js';
+import { requireAuth } from './middleware/auth.js';
 
 const app = express();
 app.disable('x-powered-by');
@@ -15,13 +18,16 @@ app.use(express.json({ limit: '1mb' }));
 app.use('/api', rateLimit({ windowMs: 60_000, limit: 60, standardHeaders: true, legacyHeaders: false }));
 
 app.get('/api/health', (_req, res) => res.json({ status: 'ok', service: 'atlas-ai-api' }));
-app.use('/api/documents', documentsRouter);
-app.use('/api/chat', chatRouter);
+app.use('/api/auth', authRouter);
+app.use('/api/conversations', requireAuth, conversationsRouter);
+app.use('/api/documents', requireAuth, documentsRouter);
+app.use('/api/chat', requireAuth, chatRouter);
 app.use((error, _req, res, _next) => {
   console.error(error);
   res.status(error.status || 500).json({ error: error.message || 'Internal server error' });
 });
 
+if (!config.jwtSecret) throw new Error('JWT_SECRET is missing. Add a strong random secret to server/.env.');
 await connectDatabase();
 const server = app.listen(config.port, () => console.log('API listening on http://localhost:' + config.port));
 
