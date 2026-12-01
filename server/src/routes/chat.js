@@ -36,11 +36,11 @@ router.post('/attachments', attachmentUpload.single('file'), async (req, res, ne
     if (existingAttachmentCount >= 3) return res.status(409).json({ error: 'A conversation can contain up to 3 attached files.' });
     const extractedText = await extractText(req.file);
     if (!extractedText.trim()) return res.status(422).json({ error: 'No readable text was found. Scanned PDFs need OCR, which is not enabled yet.' });
-    if (extractedText.length > 120000) return res.status(413).json({ error: 'This file contains too much text. Please upload a smaller document (maximum 120,000 extracted characters).' });
+    if (extractedText.length > 40000) return res.status(413).json({ error: 'This file contains too much text. Please upload a smaller document (maximum 40,000 extracted characters).' });
     const attachment = {
       conversationId, userId: new ObjectId(req.user.sub),
       filename: req.file.originalname, mimeType: req.file.mimetype,
-      size: req.file.size, text: extractedText.slice(0, 120000),
+      size: req.file.size, text: extractedText,
       createdAt: new Date(),
     };
     const result = await db.collection('chat_attachments').insertOne(attachment);
