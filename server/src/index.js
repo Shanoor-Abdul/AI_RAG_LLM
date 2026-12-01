@@ -12,7 +12,7 @@ app.disable('x-powered-by');
 app.use(helmet({ crossOriginResourcePolicy: { policy: 'cross-origin' } }));
 app.use(cors({ origin: config.clientOrigin.split(',').map((item) => item.trim()), methods: ['GET', 'POST', 'DELETE'] }));
 app.use(express.json({ limit: '1mb' }));
-app.use('/api', rateLimit({ windowMs: 60_000, limit: 60, standardHeaders: 'draft-8', legacyHeaders: false }));
+app.use('/api', rateLimit({ windowMs: 60_000, limit: 60, standardHeaders: true, legacyHeaders: false }));
 
 app.get('/api/health', (_req, res) => res.json({ status: 'ok', service: 'atlas-ai-api' }));
 app.use('/api/documents', documentsRouter);
