@@ -153,6 +153,7 @@ export default function App() {
     try {
       const data = await api('/api/conversations/' + id);
       activeIdRef.current = id; setActiveId(id); setMessages(data.messages || []);
+      setPendingAttachments([]); pendingAttachmentsRef.current = [];
     } catch (e) { setErrorMessage(e.message); }
     finally { setLoadingHistory(false); }
   }
