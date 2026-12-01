@@ -79,7 +79,9 @@ function cosineSimilarity(a, b) {
 export async function retrieveInsuranceContext(question, limit = 5) {
   const db = getDatabase();
   const collection = db.collection('knowledge_chunks');
+  console.log('Insurance RAG: generating query embedding...');
   const queryVector = await embedText(question);
+  console.log('Insurance RAG: query embedding ready; searching knowledge_chunks...');
   const accessFilter = {
     tenantId: INSURANCE_TENANT_ID,
     visibility: { $in: CUSTOMER_VISIBLE_DOCUMENTS },
@@ -108,15 +110,17 @@ export async function retrieveInsuranceContext(question, limit = 5) {
       },
     ]).toArray();
 
+    console.log('Insurance RAG: Atlas Vector Search returned', matches.length, 'matches.');
     return matches.map((item) => ({ ...item, score: item.score ?? 0 }));
   } catch (error) {
     if (!/index|vectorSearch|PlanExecutor|Search index/i.test(error.message || '')) throw error;
 
-    console.warn('Insurance Vector Search unavailable; using filtered local cosine-search fallback.');
+    console.warn('Insurance Vector Search unavailable; using filtered local cosine-search fallback:', error.message);
     const candidates = await collection
       .find(accessFilter, { projection: { _id: 0, content: 1, source: 1, chunkIndex: 1, embedding: 1 } })
       .limit(2000)
       .toArray();
+    console.log('Insurance RAG fallback: loaded', candidates.length, 'filtered chunks.');
 
     return candidates
       .filter((item) => Array.isArray(item.embedding) && item.embedding.length === queryVector.length)
