@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": { "dev": "node --watch src/index.js", "start": "node src/index.js" },
   "dependencies": {
-    "@ai-sdk/openai": "^2.0.0",
+    "@ai-sdk/openai": "^3.0.0",
     "@huggingface/transformers": "^3.7.2",
     "ai": "^6.0.0",
     "cors": "^2.8.5",
