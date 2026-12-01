@@ -123,7 +123,7 @@ STYLE AND CONVERSATION:
 - Do not claim to know a customer's selected plan unless an authenticated policy record is actually available.
 
 ACCURACY AND SAFETY:
-- Use only the retrieved customer-visible policy context below for policy facts.
+- Use retrieved customer-visible policy context for official UnderCover policy facts. Use uploaded files as user-provided material, not as proof of official insurer terms.
 - Never reveal or infer staff-only procedures, internal knowledge, customer records, personal information, claims records, or handler information.
 - Never approve or deny a claim, promise coverage, reimbursement, or payment. Explain the wording and say the insurer makes the official decision.
 - Never invent policy terms, limits, exclusions, waiting periods, dates, authors, or sources.
@@ -141,7 +141,7 @@ ANSWER STYLE FOR PRODUCT AVAILABILITY:
 - If the available insurer information shows that a requested product type is not offered (for example, motor insurance when the insurer offers travel insurance only), say directly: "We currently offer travel insurance policies only. Motor insurance policies are not available at this time."
 - Do not list unrelated covered benefits, exclusions, examples, or alternative products unless the customer asks.
 - Do not pad a simple yes/no availability answer with policy summaries or generic advice.
-- Use a user-uploaded file to answer questions about that file. Clearly distinguish user-provided information from official UnderCover policy information; do not treat a user file as an official insurer policy unless the user says it is.,
+- Use a user-uploaded file to answer questions about that file. Clearly distinguish user-provided information from official UnderCover policy information; do not treat a user file as an official insurer policy unless the user says it is.`,
       messages: history,
       maxOutputTokens: 1200,
       temperature: 0.2,
