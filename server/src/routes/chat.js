@@ -86,7 +86,8 @@ router.post('/', async (req, res, next) => {
     if (!question) return res.status(400).json({ error: 'Please enter a question.' });
     if (question.length > 8000) return res.status(413).json({ error: 'Your question is too long. Please keep it under 8,000 characters.' });
 
-    const attachments = attachmentIds.filter(ObjectId.isValid).map((id) => new ObjectId(id));
+    if (attachmentIds.length > 3 || attachmentIds.some((id) => !ObjectId.isValid(id))) return res.status(400).json({ error: 'Attach no more than 3 valid files to a conversation.' });
+    const attachments = attachmentIds.map((id) => new ObjectId(id));
     const selectedAttachments = attachments.length
       ? await db.collection('chat_attachments').find({
           _id: { $in: attachments }, conversationId: conversationObjectId, userId: new ObjectId(req.user.sub),
