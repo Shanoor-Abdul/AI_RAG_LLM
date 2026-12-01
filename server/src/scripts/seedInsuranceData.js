@@ -110,7 +110,7 @@ async function main() {
     await upsertById(db.collection('policies'), policies, 'policy_id');
     await upsertById(db.collection('claims'), claims, 'claim_id');
     await upsertById(db.collection('handlers'), handlers, 'handler_id');
-    await upsertById(db.collection('knowledge_facts'), knowledge, 'topic');
+    const knowledgeRecords = knowledge.map((item, index) => ({\n      ...item,\n      fact_id: item.fact_id || item.topic + '-' + (index + 1),\n    }));\n    await upsertById(db.collection('knowledge_facts'), knowledgeRecords, 'fact_id');
 
     // RAG data: only approved operational knowledge documents are indexed.
     // Evaluation decisions, held-out data, and security attack fixtures are deliberately excluded.
