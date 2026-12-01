@@ -1,5 +1,5 @@
-@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap');
-:root{font-family:'DM Sans',sans-serif;color:#e8edf8;background:#090d18;font-synthesis:none;text-rendering:optimizeLegibility;font-smooth:always;font-weight:400}
+500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap');
+:root{font-family:Inter,system-ui,-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;color:#e8edf8;background:#090d18;font-synthesis:none;text-rendering:optimizeLegibility;font-smooth:always;font-weight:400}
 *{box-sizing:border-box}body{margin:0;min-width:320px;min-height:100vh;background:#090d18}button,textarea{font:inherit}button{cursor:pointer}
 .app-shell{display:flex;min-height:100vh;background:radial-gradient(ellipse at 68% 15%,rgba(53,79,145,.13),transparent 42%),#090d18}
 .sidebar{width:286px;flex-shrink:0;border-right:1px solid #20283a;background:rgba(13,19,33,.88);padding:27px 18px 20px;display:flex;flex-direction:column}
@@ -95,3 +95,37 @@
 .pending-attachment button{border:0;background:transparent;color:#aebbd3;font-size:16px;line-height:1;padding:0 1px}
 .pending-attachment button:hover{color:#ff9a9a}
 .message-attachment{background:#131d30}
+
+
+/* Responsive layout refinements */
+@media (min-width: 541px) {
+  .sidebar { height: 100dvh; }
+  .sidebar .account-panel { margin-block-start: auto; }
+}
+@media (max-width: 760px) and (min-width: 541px) {
+  .sidebar { width: 224px; padding-inline: 12px; }
+  .topbar { padding-inline: 16px; }
+  .model-pill { max-width: 48%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+}
+@media (max-width: 540px) {
+  .app-shell { height: 100dvh; min-height: 100dvh; overflow: hidden; }
+  .sidebar { width: 100%; max-height: 40dvh; overflow-y: auto; overscroll-behavior: contain; }
+  .main-panel { height: 60dvh; min-height: 0; flex: 1 1 auto; }
+  .chat-area { min-height: 0; flex: 1 1 auto; overscroll-behavior: contain; padding: 18px 12px; }
+  .composer-wrap { width: calc(100% - 20px); margin-bottom: max(10px, env(safe-area-inset-bottom)); }
+  .composer { gap: 8px; padding: 9px; }
+  .composer textarea { min-width: 0; }
+  .topbar { flex-shrink: 0; }
+  .sidebar .account-panel { margin-block-start: 12px; }
+}
+@media (max-width: 380px) {
+  .topbar { padding-inline: 10px; font-size: 9px; letter-spacing: .7px; }
+  .model-pill { font-size: 9px; padding: 6px 8px; max-width: 52%; }
+  .welcome h1 { font-size: 30px; letter-spacing: -1.5px; }
+  .message { gap: 9px; }
+  .avatar { width: 28px; height: 28px; }
+  .composer-caption { font-size: 8px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+}
