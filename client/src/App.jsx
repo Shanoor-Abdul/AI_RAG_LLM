@@ -83,7 +83,7 @@ export default function App() {
 
   const transport = useMemo(() => new TextStreamChatTransport({
     api: API_URL + '/api/chat',
-    headers: () => authHeaders(token),
+    headers: authHeaders(token),
     prepareSendMessagesRequest: ({ messages }) => ({ body: { messages, conversationId: activeIdRef.current } }),
   }), [token]);
   const { messages, sendMessage, status, setMessages, error, stop } = useChat({ transport });
