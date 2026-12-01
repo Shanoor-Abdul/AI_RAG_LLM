@@ -211,8 +211,11 @@ export default function App() {
     finally { setUploading(false); }
   }
 
-  function removePendingAttachment(id) {
-    setPendingAttachments(current => current.filter(file => file.id !== id));
+  async function removePendingAttachment(id) {
+    try {
+      await api('/api/chat/attachments/' + id, { method: 'DELETE' });
+      setPendingAttachments(current => current.filter(file => file.id !== id));
+    } catch (error) { setErrorMessage(error.message); }
   }
 
   async function handleUpload(event) {
