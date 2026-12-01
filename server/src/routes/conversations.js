@@ -30,7 +30,7 @@ router.get('/:id', async (req, res, next) => {
     const conversation = await db.collection('conversations').findOne(ownerQuery(req.params.id, req.user.sub));
     if (!conversation) return res.status(404).json({ error: 'Conversation not found.' });
     const messages = await db.collection('messages').find({ conversationId: conversation._id }).sort({ createdAt: 1 }).toArray();
-    res.json({ conversation, messages: messages.map(({ _id, role, text, createdAt }) => ({ id: _id.toString(), role, parts: [{ type: 'text', text }], createdAt })) });
+    res.json({ conversation, messages: messages.map(({ _id, role, text, attachments, createdAt }) => ({ id: _id.toString(), role, parts: [{ type: 'text', text }], attachments: attachments || [], createdAt })) });
   } catch (error) { next(error); }
 });
 
