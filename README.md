@@ -1,56 +1,74 @@
-# Atlas AI — RAG Knowledge Assistant
+# Atlas AI — Insurance RAG Assistant
 
-A basic-to-intermediate Retrieval-Augmented Generation (RAG) application built with **React + JavaScript, Node.js/Express, MongoDB Atlas Vector Search, Vercel AI SDK and OpenRouter**.
+A learning project for building an insurance-company AI assistant with React, Node.js/Express, MongoDB Atlas Vector Search, the Vercel AI SDK, and OpenRouter.
 
-Upload your own PDF, DOCX, TXT or Markdown files, index their contents as vectors, and chat with an LLM that retrieves relevant passages before answering.
+The application demonstrates the separation used in real systems:
+- Git stores application code, database setup, and small fictional development fixtures.
+- MongoDB stores operational business records and searchable knowledge.
+- RAG retrieves relevant policy and claims-manual passages; structured database queries retrieve individual customers, policies, and claims.
 
 ## Architecture
 
 ```text
-React UI (Vite + @ai-sdk/react)
-        |
-        | HTTP text stream
-        v
+React UI
+  |
+  v
 Node.js + Express API
-        |
-        +---- Vercel AI SDK (streamText)
-        |          |
-        |          +---- OpenRouter (openrouter/free)
-        |
-        +---- RAG pipeline
-                   |
-                   +---- Local embeddings (all-MiniLM-L6-v2, 384 dimensions)
-                   |
-                   +---- MongoDB Atlas Vector Search
-                              |
-                              +---- Documents and chunks
+  |
+  +-- OpenRouter via Vercel AI SDK
+  |
+  +-- MongoDB operational collections
+  |     +-- customers
+  |     +-- policies
+  |     +-- claims
+  |     +-- plans / company_settings
+  |     +-- handlers
+  |
+  +-- RAG knowledge collections
+        +-- knowledge_documents
+        +-- knowledge_chunks (384-dim embeddings)
+              +-- MongoDB Atlas Vector Search
 ```
 
-### Why this stack?
+## GitHub data vs database data
 
-- **OpenRouter free router:** uses `openrouter/free`, which selects an available free chat model. Free model availability, throughput and limits can change.
-- **Local embeddings:** Hugging Face Transformers runs `Xenova/all-MiniLM-L6-v2` on the API server. No paid embedding API or extra embedding key is needed. The model is downloaded on first use.
-- **MongoDB Atlas Vector Search:** stores document chunks and their 384-dimensional vectors in the same database as document metadata.
-- **Vercel AI SDK:** `streamText` streams model output; `useChat` with `TextStreamChatTransport` powers the React chat UI.
+### Keep in Git
 
-## Features
+- React and Express source code.
+- Database index definitions, schemas/validation, and migration/seed scripts.
+- Small, fictional sample fixtures under `data/` so developers can reproduce the demo.
+- Evaluation datasets under `data/evals/` and adversarial security fixtures under `data/security/`. These are test-only and must never be loaded into live collections or included in model context.
 
-- Streamed AI chat interface.
-- Upload and index PDF, DOCX, TXT and Markdown files (10 MB per file).
-- Text extraction, overlapping chunking and local vector embeddings.
-- Semantic retrieval with MongoDB Atlas Vector Search.
-- Grounded responses with source filenames and an explicit fallback when the knowledge base has no answer.
-- List and delete uploaded documents.
-- Basic API security headers, CORS and request rate limiting.
-- Local cosine-similarity fallback for development before the Atlas vector index is created.
+Never commit real customer data, claims, policyholder documents, database backups, credentials, or production exports.
+
+### Store in MongoDB
+
+| Collection | Purpose |
+| --- | --- |
+| `company_settings` | Company-level operational settings |
+| `plan_configuration` | Plan limits and add-on configuration |
+| `plans` | Individual insurance plan records |
+| `customers` | Customer profiles and claim history |
+| `policies` | Policy records and trip details |
+| `claims` | Claim submissions, items, and supporting evidence |
+| `handlers` | Claims handler records |
+| `knowledge_facts` | Structured factual knowledge |
+| `knowledge_documents` | RAG document metadata |
+| `knowledge_chunks` | Text chunks, metadata, and embeddings |
+
+The JSON and Markdown files in `data/` are fictional seed fixtures, not the production database. Run the seed command to load them into MongoDB. In a real company, new customer and claim records would be written to MongoDB by application workflows, not committed to Git.
+
+Policy wording and the internal claims manual are kept as version-controlled sample source documents in this learning repository and indexed into MongoDB for retrieval. A production company would normally manage approved document originals in a controlled document store, then sync versioned content and embeddings into its search system.
 
 ## Requirements
 
-- Node.js 20 or newer.
-- MongoDB Atlas database (or a MongoDB deployment that supports Vector Search).
-- OpenRouter API key: https://openrouter.ai/keys
+- Node.js 20+
+- MongoDB Atlas (Vector Search index for production-scale retrieval)
+- OpenRouter API key
 
-## 1. Install dependencies
+## Setup
+
+### 1. Install dependencies
 
 From the repository root:
 
@@ -58,9 +76,9 @@ From the repository root:
 npm install
 ```
 
-## 2. Configure environment variables
+### 2. Configure the backend
 
-Copy `server/.env.example` to `server/.env` and fill in your MongoDB connection string and OpenRouter key:
+Copy `server/.env.example` to `server/.env` and configure:
 
 ```env
 PORT=4000
@@ -71,15 +89,27 @@ OPENROUTER_API_KEY=your_openrouter_key
 OPENROUTER_MODEL=openrouter/free
 ```
 
-The OpenRouter key is only used by the backend. **Never put it in a Vite `VITE_*` variable or commit it to Git.**
+Keep `server/.env` local. Never put secrets in client-side variables or commit them.
 
-Optional: copy `client/.env.example` to `client/.env`. The default API URL is already `http://localhost:4000`.
+### 3. Load fictional insurance data into MongoDB
 
-## 3. Create the MongoDB Atlas Vector Search index
+From the repository root:
 
-In MongoDB Atlas, open your cluster → **Atlas Search / Vector Search** → create an index on database `atlas_ai`, collection `chunks`.
+```bash
+npm run seed:insurance -w server
+```
 
-Use index name `vector_index` and this JSON definition:
+The seed script is repeatable: it upserts structured records using their stable business IDs and replaces the three seeded knowledge documents before re-embedding them.
+
+It intentionally does not read or import:
+- `data/evals/**`
+- `data/security/**`
+
+The first run downloads the local embedding model and may take several minutes. Run the seed command again after changing the sample seed files.
+
+### 4. Create the Atlas Vector Search index
+
+In MongoDB Atlas, create a Vector Search index on database `atlas_ai`, collection `knowledge_chunks`, named `insurance_vector_index`:
 
 ```json
 {
@@ -92,17 +122,19 @@ Use index name `vector_index` and this JSON definition:
     },
     {
       "type": "filter",
-      "path": "documentId"
+      "path": "tenantId"
+    },
+    {
+      "type": "filter",
+      "path": "visibility"
     }
   ]
 }
 ```
 
-Wait until the index status is **Ready**. The app has a small local cosine-search fallback for initial development, but Atlas Vector Search is the intended retrieval path.
+The current generic document-chat flow still uses the original `documents` and `chunks` collections. The insurance seed creates separate `knowledge_documents` and `knowledge_chunks` collections so the insurance domain can be developed without mixing it with user-uploaded documents.
 
-## 4. Start the app
-
-From the repository root:
+### 5. Start the app
 
 ```bash
 npm run dev
@@ -111,37 +143,27 @@ npm run dev
 - React UI: http://localhost:5173
 - API health: http://localhost:4000/api/health
 
-The first upload downloads the embedding model and may take a little longer. Subsequent embedding requests reuse the model in memory.
-
 ## RAG workflow
 
-1. Upload a supported document.
-2. The API extracts its text.
-3. Text is split into chunks (about 1,100 characters, with 160 characters of overlap).
-4. Each chunk is converted to a normalized 384-dimensional embedding.
-5. Chunks and vectors are saved in MongoDB.
-6. When you ask a question, the API embeds the question and retrieves the five closest chunks.
-7. The retrieved passages are added to the system context.
-8. OpenRouter generates a grounded answer, streamed back to React.
+1. Approved policy/manual/knowledge source text is loaded by the seed script.
+2. Text is split into overlapping chunks.
+3. Each chunk is embedded using `Xenova/all-MiniLM-L6-v2` (384 dimensions).
+4. Chunk text, embedding, source, version key, tenant, and visibility metadata are stored in MongoDB.
+5. A user question is embedded and relevant chunks are retrieved through Atlas Vector Search.
+6. The retrieved passages are passed to the LLM as reference context.
 
-## API endpoints
+## Important security boundary
 
-| Method | Endpoint | Purpose |
-| --- | --- | --- |
-| GET | `/api/health` | API health check |
-| GET | `/api/documents` | List indexed documents |
-| POST | `/api/documents` | Upload and index one file (multipart field: `file`) |
-| DELETE | `/api/documents/:id` | Delete a document and its chunks |
-| POST | `/api/chat` | Stream an AI answer (Vercel AI SDK text stream) |
+This repository is a local learning demo, not ready for production or public deployment. It currently has no authentication, role-based authorization, or per-user/tenant enforcement in its HTTP routes. The `tenantId` and `visibility` fields in the seeded knowledge records are metadata only until retrieval and every database query enforce them using a verified authenticated identity.
 
-## Current limitations / next improvements
+Before exposing the application, implement authentication, role-based access, tenant-scoped database filters, audit logs, encryption and retention controls. Never let the model choose which customer records it may access. The backend must authorize every requested customer, policy, and claim before retrieving it. Keep internal claims manuals inaccessible to customer-facing roles.
 
-- Scanned PDFs need OCR; this starter extracts embedded PDF text only.
-- The demo has no user authentication or per-user data isolation. Add authentication and tenant-aware MongoDB filters before exposing it publicly.
-- Free OpenRouter models are rate-limited and can vary in quality or availability. Switch `OPENROUTER_MODEL` to a specific model ID when needed.
-- For production, add background ingestion jobs, upload quotas, persistent chat history, request cancellation, stronger file validation, and monitoring.
-- The local cosine fallback loads up to 2,000 chunks into application memory; use the Atlas vector index for larger knowledge bases.
+The AI may summarize evidence and suggest a decision for a human handler. It must not independently authorize claim payment or replace required human sign-off.
 
-## Security
+## Current limitations
 
-Environment files are ignored by Git. Never commit API keys, MongoDB credentials, or real user documents.
+- The generic chat route is not yet connected to the insurance collections or seeded insurance knowledge collections.
+- The generic upload flow uses its own `documents` and `chunks` collections.
+- Scanned PDFs require OCR.
+- Add background jobs for large imports and document re-indexing.
+- Add tests that verify evaluation and security fixtures are never imported into production collections.
