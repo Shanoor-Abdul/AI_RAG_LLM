@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useChat } from '@ai-sdk/react';
 import { TextStreamChatTransport } from 'ai';
-import Icon from './components/Icon.jsx';
 import AuthScreen from './components/AuthScreen.jsx';
 import MessageText from './components/MessageText.jsx';
+import Sidebar from './components/Sidebar.jsx';
+import Topbar from './components/Topbar.jsx';
 import { API_URL, authHeaders, readJson } from './lib/api.js';
 
 
@@ -193,26 +194,15 @@ export default function App() {
   if (!session || !user) return <AuthScreen onAuthenticated={authenticate}/>;
 
   return <main className="app-shell">
-    <aside className="sidebar">
-      <a className="brand" href="#"><span className="brand-mark"><Icon name="spark"/></span><span>atlas<span className="brand-light">.ai</span></span></a>
-      <button className="new-chat" onClick={newConversation}><Icon name="plus"/> New conversation</button>
-      <div className="side-label">YOUR CONVERSATIONS <span>{conversations.length}</span></div>
-      <div className="conversation-list">
-        {conversations.length === 0 && <div className="empty-docs">Your saved conversations will appear here.</div>}
-        {conversations.map(c=><button key={c._id} className={'conversation-item '+(c._id===activeId?'active':'')} onClick={()=>openConversation(c._id)} disabled={busy || loadingHistory} title={c.title}>{c.title || 'New conversation'}</button>)}
-      </div>
-      {isAdmin && <>
-        <div className="side-label admin-label">ADMIN · KNOWLEDGE BASE <span>{documents.length}</span></div>
-        <div className="document-list">
-          {documents.map(doc=><div className="document-row" key={doc._id}><span className="doc-icon"><Icon name="file"/></span><span className="doc-meta"><strong title={doc.filename}>{doc.filename}</strong><small>{doc.chunks} indexed chunks</small></span><button className="icon-button delete-button" title="Delete document" onClick={()=>removeDocument(doc._id)}><Icon name="trash"/></button></div>)}
-          {documents.length===0 && <div className="empty-docs">No shared documents yet. Add approved knowledge for all users.</div>}
-        </div>
-        <div className="sidebar-bottom"><button className="upload-button" onClick={()=>fileInput.current?.click()} disabled={uploading}><Icon name="upload"/>{uploading?'Processing…':'Add knowledge documents'}</button><input ref={fileInput} type="file" accept=".pdf,.txt,.md,.docx" multiple hidden onChange={handleUpload}/><p>Shared knowledge · PDF, DOCX, TXT, MD · 10 MB max</p></div>
-      </>}
-      <div className="account-panel"><div><strong>{user.name}</strong><small>{user.email} · {user.role}</small></div><button title="Sign out" onClick={logout}><Icon name="logout"/></button></div>
-    </aside>
+    <Sidebar
+      isAdmin={isAdmin} user={user} conversations={conversations} activeId={activeId}
+      documents={documents} busy={busy} loadingHistory={loadingHistory}
+      newConversation={newConversation} openConversation={openConversation}
+      removeDocument={removeDocument} fileInput={fileInput} handleUpload={handleUpload}
+      uploading={uploading} logout={logout}
+    />
     <section className="main-panel">
-      <header className="topbar"><div><span className="online-dot"/> ATLAS AI WORKSPACE</div><div className="model-pill"><span/> Shared knowledge assistant</div></header>
+      <Topbar />
       <div className="chat-area">
         {messages.length===0 ? <div className="welcome compact-welcome"><div className="welcome-icon"><Icon name="spark"/></div><div className="eyebrow">ATLAS AI</div><h1>How can I help<br/><span>you today?</span></h1><p>Ask a question and I’ll use the approved knowledge available to your workspace.</p></div> :
           <div className="messages">{messages.map(message=><article className={'message '+(message.role==='user'?'user-message':'assistant-message')} key={message.id}><div className="avatar">{message.role==='user'?'YOU':<Icon name="bot"/>}</div><div className="message-body"><div className="message-author">{message.role==='user'?'You':'Atlas AI'}</div><MessageText message={message} busy={busy} onAsk={text=>sendMessage({text})}/></div></article>)}{busy&&<div className="thinking"><span/><span/><span/><small>Thinking…</small></div>}<div ref={bottomRef}/></div>}
