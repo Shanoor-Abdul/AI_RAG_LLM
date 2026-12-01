@@ -9,6 +9,7 @@ const readJson = async (response) => { const data = await response.json(); if (!
 function Icon({ name }) {
   const paths = {
     spark: <><path d="m12 3 1.9 5.8L20 11l-6.1 2.2L12 19l-2-5.8L4 11l6-2.2L12 3Z"/></>,
+    paperclip: <><path d="m21.4 11.1-8.5 8.5a5 5 0 0 1-7.1-7.1l9.2-9.2a3.5 3.5 0 0 1 5 5l-9.2 9.2a2 2 0 0 1-2.8-2.8l8.5-8.5"/></>,
     upload: <><path d="M12 16V4m-4 4 4-4 4 4"/><path d="M20 16.5v3A1.5 1.5 0 0 1 18.5 21h-13A1.5 1.5 0 0 1 4 19.5v-3"/></>,
     file: <><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6M8 13h8M8 17h8"/></>,
     send: <><path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/></>,
@@ -57,7 +58,7 @@ function MessageText({ message, onAsk, busy }) {
     ? (/economy|premium|first|insurance plan/i.test(text)
       ? ['Compare the plans', 'What add-ons can I choose?', 'Explain the deductibles']
       : ['Can you explain that more simply?', 'What should I know next?']) : [];
-  return <div className="message-content"><div className="message-text">{text}</div>{suggestions.length > 0 && <div className="follow-up-actions">{suggestions.map(s=><button type="button" key={s} disabled={busy} onClick={()=>onAsk(s)}>{s} ↗</button>)}</div>}</div>;
+  return <div className="message-content">{message.attachments?.length > 0 && <div className="message-attachments">{message.attachments.map(file=><span className="message-attachment" key={file.id || file.filename}><Icon name="file"/>{file.filename}</span>)}</div>}<div className="message-text">{text}</div>{suggestions.length > 0 && <div className="follow-up-actions">{suggestions.map(s=><button type="button" key={s} disabled={busy} onClick={()=>onAsk(s)}>{s} ↗</button>)}</div>}</div>;
 }
 
 export default function App() {
@@ -72,8 +73,11 @@ export default function App() {
   const [errorMessage, setErrorMessage] = useState('');
   const [uploadMessage, setUploadMessage] = useState('');
   const [uploading, setUploading] = useState(false);
+  const [pendingAttachments, setPendingAttachments] = useState([]);
   const [loadingHistory, setLoadingHistory] = useState(false);
   const fileInput = useRef(null);
+  const chatFileInput = useRef(null);
+  const pendingAttachmentsRef = useRef([]);
   const bottomRef = useRef(null);
   const activeIdRef = useRef(null);
   activeIdRef.current = activeId;
@@ -84,7 +88,7 @@ export default function App() {
   const transport = useMemo(() => new TextStreamChatTransport({
     api: API_URL + '/api/chat',
     headers: authHeaders(token),
-    prepareSendMessagesRequest: ({ messages }) => ({ body: { messages, conversationId: activeIdRef.current } }),
+    prepareSendMessagesRequest: ({ messages }) => ({ body: { messages, conversationId: activeIdRef.current, attachmentIds: pendingAttachmentsRef.current.map(file => file.id) } }),
   }), [token]);
   const { messages, sendMessage, status, setMessages, error, stop } = useChat({ transport });
   const busy = status === 'submitted' || status === 'streaming';
@@ -131,7 +135,7 @@ export default function App() {
   }
   function logout() {
     stop(); localStorage.removeItem('atlas-session'); setSession(null);
-    setConversations([]); setDocuments([]); setActiveId(null); activeIdRef.current = null; setMessages([]);
+    setConversations([]); setDocuments([]); setActiveId(null); activeIdRef.current = null; setMessages([]); setPendingAttachments([]); pendingAttachmentsRef.current = [];
   }
   async function newConversation() {
     try {
@@ -140,7 +144,7 @@ export default function App() {
       const conversation = data.conversation;
       setConversations(items => [conversation, ...items]);
       setActiveId(conversation._id); activeIdRef.current = conversation._id;
-      setMessages([]); setInput(''); setErrorMessage('');
+      setMessages([]); setInput(''); setPendingAttachments([]); pendingAttachmentsRef.current = []; setErrorMessage('');
     } catch (e) { setErrorMessage(e.message); }
   }
   async function openConversation(id) {
@@ -165,11 +169,51 @@ export default function App() {
         activeIdRef.current = id; setActiveId(id);
         setConversations(items => [created.conversation, ...items]);
       }
+      pendingAttachmentsRef.current = pendingAttachments.map(file => file.id);
       sendMessage({ text });
+      setPendingAttachments([]);
+      window.setTimeout(() => { pendingAttachmentsRef.current = []; }, 1000);
       setInput('');
       setTimeout(() => loadConversations().catch(()=>{}), 1500);
     } catch (e) { setErrorMessage(e.message); }
   }
+
+  async function handleChatFileSelect(event) {
+    const selected = Array.from(event.target.files || []);
+    event.target.value = '';
+    if (!selected.length) return;
+    const remaining = 3 - pendingAttachments.length;
+    if (remaining <= 0 || selected.length > remaining) {
+      setErrorMessage('You can attach up to 3 files to one question.');
+      return;
+    }
+    setUploading(true); setErrorMessage('');
+    try {
+      let conversationId = activeIdRef.current;
+      if (!conversationId) {
+        const created = await api('/api/conversations', { method: 'POST' });
+        conversationId = created.conversation._id;
+        activeIdRef.current = conversationId;
+        setActiveId(conversationId);
+        setConversations(items => [created.conversation, ...items]);
+      }
+      const uploaded = [];
+      for (const file of selected) {
+        const form = new FormData();
+        form.append('file', file);
+        form.append('conversationId', conversationId);
+        const data = await api('/api/chat/attachments', { method: 'POST', body: form });
+        uploaded.push(data.attachment);
+      }
+      setPendingAttachments(current => [...current, ...uploaded]);
+    } catch (error) { setErrorMessage(error.message); }
+    finally { setUploading(false); }
+  }
+
+  function removePendingAttachment(id) {
+    setPendingAttachments(current => current.filter(file => file.id !== id));
+  }
+
   async function handleUpload(event) {
     const selected = Array.from(event.target.files || []);
     if (!selected.length) return;
@@ -220,7 +264,7 @@ export default function App() {
       </div>
       {(errorMessage||error)&&<div className="error-banner">{errorMessage||error?.message}</div>}
       {uploadMessage&&<div className="upload-status">{uploadMessage}</div>}
-      <div className="composer-wrap"><form className="composer" onSubmit={submit}><textarea value={input} onChange={e=>setInput(e.target.value)} onKeyDown={e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();submit(e);}}} placeholder="Ask Atlas AI anything…" rows={1} disabled={busy}/>{busy?<button type="button" className="send-button stop-button" onClick={stop}>Stop</button>:<button type="submit" className="send-button" disabled={!input.trim()}><Icon name="send"/></button>}</form><div className="composer-caption">AI can make mistakes. Verify important information.</div></div>
+      <div className="composer-wrap">{pendingAttachments.length > 0 && <div className="pending-attachments">{pendingAttachments.map(file=><span className="pending-attachment" key={file.id}><Icon name="file"/>{file.filename}<button type="button" onClick={()=>removePendingAttachment(file.id)} aria-label={'Remove '+file.filename}>×</button></span>)}</div>}<form className="composer" onSubmit={submit}><input ref={chatFileInput} type="file" accept=".pdf,.docx,.txt,.md" multiple hidden onChange={handleChatFileSelect}/><button type="button" className="attach-button" title="Attach files" onClick={()=>chatFileInput.current?.click()} disabled={busy || uploading}><Icon name="paperclip"/></button><textarea value={input} onChange={e=>setInput(e.target.value)} onKeyDown={e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();submit(e);}}} placeholder={uploading ? 'Reading your file…' : 'Ask Atlas AI anything…'} rows={1} disabled={busy || uploading}/>{busy?<button type="button" className="send-button stop-button" onClick={stop}>Stop</button>:<button type="submit" className="send-button" disabled={!input.trim()}><Icon name="send"/></button>}</form><div className="composer-caption">Attach up to 3 PDF, DOCX, TXT or MD files (10 MB each). Files stay private to this conversation.</div></div>
     </section>
   </main>;
 }
