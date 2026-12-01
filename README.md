@@ -87,6 +87,11 @@ MONGODB_URI=mongodb+srv://<username>:<password>@<cluster-url>/
 MONGODB_DB=atlas_ai
 OPENROUTER_API_KEY=your_openrouter_key
 OPENROUTER_MODEL=openrouter/free
+JWT_SECRET=replace_with_a_long_random_secret
+# Set these only when creating/resetting the first administrator:
+ADMIN_NAME=Atlas Administrator
+ADMIN_EMAIL=admin@example.com
+ADMIN_PASSWORD=use_a_unique_password_of_at_least_14_characters
 ```
 
 Keep `server/.env` local. Never put secrets in client-side variables or commit them.
@@ -168,3 +173,19 @@ The AI may summarize evidence and suggest a decision for a human handler. It mus
 - Add background jobs for large imports and document re-indexing.
 - Add tests that verify evaluation and security fixtures are never imported into production collections.
 
+
+
+## Accounts, conversations, and administrator knowledge
+
+- Public signup creates regular user accounts only.
+- Conversations and messages are stored in MongoDB and scoped to the authenticated owner.
+- Only an administrator can upload or delete shared knowledge documents. Uploaded files are embedded into `knowledge_chunks`, the same collection searched by Atlas AI.
+- Set a strong random `JWT_SECRET` in `server/.env`. Never commit this file.
+
+Create the first administrator after setting `ADMIN_EMAIL`, `ADMIN_PASSWORD` (14+ characters), and optionally `ADMIN_NAME` in `server/.env`:
+
+```bash
+npm run create:admin -w server
+```
+
+The command creates the admin account or promotes/resets the account matching `ADMIN_EMAIL`. Keep bootstrap credentials private. This learning app stores its session token in browser local storage; production should use secure HTTP-only cookies, CSRF protection, email verification, password reset, and monitoring.
