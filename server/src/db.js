@@ -10,6 +10,9 @@ export async function connectDatabase() {
   await client.connect();
   database = client.db(config.mongoDb);
   await Promise.all([
+    database.collection('users').createIndex({ email: 1 }, { unique: true }),
+    database.collection('conversations').createIndex({ userId: 1, updatedAt: -1 }),
+    database.collection('messages').createIndex({ conversationId: 1, createdAt: 1 }),
     database.collection('documents').createIndex({ createdAt: -1 }),
     database.collection('chunks').createIndex({ documentId: 1 }),
     database.collection('chunks').createIndex({ source: 1 }),
