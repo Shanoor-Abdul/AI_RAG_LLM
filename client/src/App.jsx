@@ -1,17 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useChat } from '@ai-sdk/react';
 import { TextStreamChatTransport } from 'ai';
+import Icon from './components/Icon.jsx';
 import AuthScreen from './components/AuthScreen.jsx';
 import MessageText from './components/MessageText.jsx';
 import Sidebar from './components/Sidebar.jsx';
 import Topbar from './components/Topbar.jsx';
 import { API_URL, authHeaders, readJson } from './lib/api.js';
-
-
-
-
-
-
 
 export default function App() {
   const [session, setSession] = useState(() => {
