@@ -81,3 +81,17 @@
     margin-top: 12px;
   }
 }
+
+
+/* Private files attached to an individual chat message */
+.attach-button{width:34px;height:34px;display:grid;place-items:center;flex-shrink:0;border:1px solid #34415d;border-radius:9px;background:#1b2740;color:#aebaff}
+.attach-button:hover:not(:disabled){background:#29365a;border-color:#8178ff;color:#fff}
+.attach-button:disabled{opacity:.45;cursor:not-allowed}
+.attach-button svg{width:17px}
+.pending-attachments,.message-attachments{display:flex;flex-wrap:wrap;gap:7px;margin:0 0 9px}
+.pending-attachment,.message-attachment{display:inline-flex;align-items:center;gap:7px;max-width:100%;padding:6px 9px;border:1px solid #34415d;border-radius:8px;background:#172238;color:#c4cdeb;font-size:10px}
+.pending-attachment svg,.message-attachment svg{width:13px;height:13px;flex-shrink:0;color:#a99fff}
+.pending-attachment{overflow-wrap:anywhere}
+.pending-attachment button{border:0;background:transparent;color:#aebbd3;font-size:16px;line-height:1;padding:0 1px}
+.pending-attachment button:hover{color:#ff9a9a}
+.message-attachment{background:#131d30}
