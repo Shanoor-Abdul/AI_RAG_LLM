@@ -16,6 +16,10 @@ export async function connectDatabase() {
     database.collection('documents').createIndex({ createdAt: -1 }),
     database.collection('chunks').createIndex({ documentId: 1 }),
     database.collection('chunks').createIndex({ source: 1 }),
+    database.collection('knowledge_documents').createIndex({ tenantId: 1, createdAt: -1 }),
+    database.collection('knowledge_documents').createIndex({ tenantId: 1, filename: 1 }),
+    database.collection('knowledge_chunks').createIndex({ documentId: 1, tenantId: 1 }),
+    database.collection('knowledge_chunks').createIndex({ tenantId: 1, visibility: 1 }),
   ]);
   console.log('Connected to MongoDB:', config.mongoDb);
   return database;
