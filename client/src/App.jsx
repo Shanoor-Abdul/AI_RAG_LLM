@@ -169,7 +169,7 @@ export default function App() {
         activeIdRef.current = id; setActiveId(id);
         setConversations(items => [created.conversation, ...items]);
       }
-      pendingAttachmentsRef.current = pendingAttachments.map(file => file.id);
+      pendingAttachmentsRef.current = pendingAttachments;
       sendMessage({ text });
       setPendingAttachments([]);
       window.setTimeout(() => { pendingAttachmentsRef.current = []; }, 1000);
