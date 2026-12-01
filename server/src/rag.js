@@ -30,36 +30,34 @@ export function splitIntoChunks(text) {
   return chunks;
 }
 
-export async function indexDocument({ filename, text, mimeType }) {
+export async function indexDocument({ filename, text, mimeType, uploadedBy }) {
   const db = getDatabase();
   const chunks = splitIntoChunks(text);
   if (!chunks.length) throw new Error('No readable text was found in this file.');
 
   const documentId = new ObjectId();
-  const docs = [];
-  for (let index = 0; index < chunks.length; index += 1) {
-    const embedding = await embedText(chunks[index]);
-    docs.push({
-      documentId,
-      source: filename,
-      chunkIndex: index,
-      content: chunks[index],
-      embedding,
-      mimeType,
-      createdAt: new Date(),
-    });
+  const metadata = {
+    _id: documentId, filename, source: filename, mimeType, chunks: chunks.length,
+    characters: text.length, tenantId: INSURANCE_TENANT_ID, visibility: 'customer_and_staff',
+    status: 'active', uploadedBy, createdAt: new Date(),
+  };
+  const indexedChunks = [];
+  try {
+    for (let index = 0; index < chunks.length; index += 1) {
+      indexedChunks.push({
+        documentId, tenantId: INSURANCE_TENANT_ID, visibility: 'customer_and_staff',
+        source: filename, chunkIndex: index, content: chunks[index],
+        embedding: await embedText(chunks[index]), mimeType, createdAt: new Date(),
+      });
+    }
+    await db.collection('knowledge_chunks').insertMany(indexedChunks);
+    await db.collection('knowledge_documents').insertOne(metadata);
+    return { documentId: documentId.toString(), chunks: indexedChunks.length };
+  } catch (error) {
+    await db.collection('knowledge_chunks').deleteMany({ documentId });
+    await db.collection('knowledge_documents').deleteOne({ _id: documentId });
+    throw error;
   }
-
-  await db.collection('chunks').insertMany(docs);
-  await db.collection('documents').insertOne({
-    _id: documentId,
-    filename,
-    mimeType,
-    chunks: docs.length,
-    characters: text.length,
-    createdAt: new Date(),
-  });
-  return { documentId: documentId.toString(), chunks: docs.length };
 }
 
 function cosineSimilarity(a, b) {
@@ -166,7 +164,7 @@ export async function deleteDocument(id) {
   if (!ObjectId.isValid(id)) return false;
   const db = getDatabase();
   const _id = new ObjectId(id);
-  const result = await db.collection('documents').deleteOne({ _id });
-  if (result.deletedCount) await db.collection('chunks').deleteMany({ documentId: _id });
+  const result = await db.collection('knowledge_documents').deleteOne({ _id, tenantId: INSURANCE_TENANT_ID });
+  if (result.deletedCount) await db.collection('knowledge_chunks').deleteMany({ documentId: _id, tenantId: INSURANCE_TENANT_ID });
   return result.deletedCount > 0;
 }
