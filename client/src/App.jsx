@@ -86,7 +86,7 @@ export default function App() {
   }
   async function newConversation() {
     try {
-      if (busy) return;
+      if (busy || loadingHistory || uploading) return;
       const data = await api('/api/conversations', { method: 'POST' });
       const conversation = data.conversation;
       setConversations(items => [conversation, ...items]);
@@ -95,7 +95,7 @@ export default function App() {
     } catch (e) { setErrorMessage(e.message); }
   }
   async function openConversation(id) {
-    if (busy || id === activeId) return;
+    if (busy || loadingHistory || uploading || id === activeId) return;
     setLoadingHistory(true); setErrorMessage('');
     try {
       const data = await api('/api/conversations/' + id);
@@ -104,10 +104,32 @@ export default function App() {
     } catch (e) { setErrorMessage(e.message); }
     finally { setLoadingHistory(false); }
   }
+  async function renameConversation(id, previous) {
+    const title = window.prompt('Rename conversation', previous || 'New conversation');
+    if (title === null) return;
+    try {
+      const data = await api('/api/conversations/' + id, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ title }) });
+      setConversations(items => [data.conversation, ...items.filter(item => item._id !== id)]);
+    } catch (e) { setErrorMessage(e.message); }
+  }
+  async function exportConversation(id) {
+    try {
+      const data = await api('/api/conversations/' + id);
+      const transcript = [data.conversation.title, ...data.messages.map(m => {
+        const text = m.parts.filter(p => p.type === 'text').map(p => p.text).join('\n');
+        const files = (m.attachments || []).map(f => f.filename).join(', ');
+        return (m.role === 'user' ? 'You' : 'Atlas AI') + ':\n' + text + (files ? '\nAttachments: ' + files : '');
+      })].join('\n\n');
+      const url = URL.createObjectURL(new Blob([transcript], { type: 'text/plain;charset=utf-8' }));
+      const link = document.createElement('a');
+      link.href = url; link.download = 'atlas-conversation-' + id + '.txt'; link.click();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch (e) { setErrorMessage(e.message); }
+  }
   async function submit(event) {
     event.preventDefault();
     const text = input.trim();
-    if (!text || busy) return;
+    if (!text || busy || loadingHistory || uploading) return;
     setErrorMessage('');
     try {
       let id = activeIdRef.current;
@@ -118,11 +140,11 @@ export default function App() {
         setConversations(items => [created.conversation, ...items]);
       }
       pendingAttachmentsRef.current = pendingAttachments;
-      sendMessage({ text });
+      await sendMessage({ text });
       setPendingAttachments([]);
       window.setTimeout(() => { pendingAttachmentsRef.current = []; }, 1000);
       setInput('');
-      setTimeout(() => loadConversations().catch(()=>{}), 1500);
+      await loadConversations();
     } catch (e) { setErrorMessage(e.message); }
   }
 
@@ -192,7 +214,7 @@ export default function App() {
     <Sidebar
       isAdmin={isAdmin} user={user} conversations={conversations} activeId={activeId}
       documents={documents} busy={busy} loadingHistory={loadingHistory}
-      newConversation={newConversation} openConversation={openConversation}
+      newConversation={newConversation} openConversation={openConversation} renameConversation={renameConversation} exportConversation={exportConversation}
       removeDocument={removeDocument} fileInput={fileInput} handleUpload={handleUpload}
       uploading={uploading} logout={logout}
     />

@@ -1,4 +1,3 @@
-500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap');
 :root{font-family:Inter,system-ui,-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;color:#e8edf8;background:#090d18;font-synthesis:none;text-rendering:optimizeLegibility;font-smooth:always;font-weight:400}
 *{box-sizing:border-box}body{margin:0;min-width:320px;min-height:100vh;background:#090d18}button,textarea{font:inherit}button{cursor:pointer}
 .app-shell{display:flex;min-height:100vh;background:radial-gradient(ellipse at 68% 15%,rgba(53,79,145,.13),transparent 42%),#090d18}
@@ -129,3 +128,5 @@
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
 }
+
+.conversation-search{width:100%;padding:8px;border:1px solid #344366;background:#101829;color:#e0e7f7;border-radius:8px;font:inherit;font-size:11px}.conversation-row{display:flex;align-items:center;gap:3px}.conversation-row .conversation-item{flex:1;min-width:0}.conversation-action{background:#172238;color:#aebbd3;border:1px solid #344366;border-radius:6px;padding:5px 7px;cursor:pointer}.conversation-action:disabled{opacity:.4;cursor:not-allowed}

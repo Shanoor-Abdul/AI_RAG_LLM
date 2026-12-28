@@ -13,7 +13,7 @@ import { requireAuth } from './middleware/auth.js';
 const app = express();
 app.disable('x-powered-by');
 app.use(helmet({ crossOriginResourcePolicy: { policy: 'cross-origin' } }));
-app.use(cors({ origin: config.clientOrigin.split(',').map((item) => item.trim()), methods: ['GET', 'POST', 'DELETE'] }));
+app.use(cors({ origin: config.clientOrigin.split(',').map((item) => item.trim()), methods: ['GET', 'POST', 'PATCH', 'DELETE'] }));
 app.use(express.json({ limit: '1mb' }));
 app.use('/api', rateLimit({ windowMs: 60_000, limit: 60, standardHeaders: true, legacyHeaders: false }));
 
@@ -24,7 +24,8 @@ app.use('/api/documents', requireAuth, documentsRouter);
 app.use('/api/chat', requireAuth, chatRouter);
 app.use((error, _req, res, _next) => {
   console.error(error);
-  res.status(error.status || 500).json({ error: error.message || 'Internal server error' });
+  const status = Number.isInteger(error.status) && error.status >= 400 && error.status < 600 ? error.status : 500;
+  res.status(status).json({ error: status >= 500 ? 'Internal server error. Please try again.' : error.message || 'Invalid request.' });
 });
 
 if (!config.jwtSecret) throw new Error('JWT_SECRET is missing. Add a strong random secret to server/.env.');
