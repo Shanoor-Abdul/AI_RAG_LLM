@@ -167,9 +167,9 @@ npm run dev
 
 ## Important security boundary
 
-This repository is a local learning demo, not ready for production or public deployment. It currently has no authentication, role-based authorization, or per-user/tenant enforcement in its HTTP routes. The `tenantId` and `visibility` fields in the seeded knowledge records are metadata only until retrieval and every database query enforce them using a verified authenticated identity.
+This repository is a portfolio learning demo, not a production insurance service. It uses JWT authentication, ownership checks for private conversations and attachments, administrator-only shared document management, and customer-visible knowledge retrieval. It is not a general-purpose multi-tenant policy or claims authorization system.
 
-Before exposing the application, implement authentication, role-based access, tenant-scoped database filters, audit logs, encryption and retention controls. Never let the model choose which customer records it may access. The backend must authorize every requested customer, policy, and claim before retrieving it. Keep internal claims manuals inaccessible to customer-facing roles.
+Before handling real customer data, implement full tenant-scoped authorization, audit logs, encryption and retention controls, and independently verify access boundaries. Never let the model choose which customer records it may access. The backend must authorize every requested customer, policy, and claim before retrieving it. Keep internal claims manuals inaccessible to customer-facing roles.
 
 The AI may summarize evidence and suggest a decision for a human handler. It must not independently authorize claim payment or replace required human sign-off.
 
@@ -197,3 +197,9 @@ npm run create:admin -w server
 ```
 
 The command creates the admin account or promotes/resets the account matching `ADMIN_EMAIL`. Keep bootstrap credentials private. This learning app stores its session token in browser local storage; production should use secure HTTP-only cookies, CSRF protection, email verification, password reset, and monitoring.
+
+## Conversation workspace
+
+Signed-in users can find saved chats by title, rename conversations, and export their own saved transcript as a plain-text file. The server checks ownership on reads and renames. Chat history is loaded from MongoDB, and current database account roles are checked on authenticated requests. Exported text may include private content; handle it appropriately.
+
+Run `npm test` for conversation input validation and `npm run build` for a production client build. This is a portfolio/demo application, not a certified insurance production system.

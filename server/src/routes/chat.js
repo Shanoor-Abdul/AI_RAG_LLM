@@ -114,10 +114,11 @@ router.post('/', async (req, res, next) => {
       ? retrieved.map((item, index) => '[Source ' + (index + 1) + ': ' + item.source + ' | relevance ' + Number(item.score).toFixed(3) + ']\n' + item.content).join('\n\n---\n\n')
       : 'No matching customer-visible insurance document passages were found.';
 
-    const history = messages.slice(-12).map((message) => ({
-      role: message.role === 'assistant' ? 'assistant' : 'user',
-      content: (message.parts || []).filter((part) => part.type === 'text').map((part) => part.text).join('\n') || message.content || '',
-    })).filter((message) => message.content);
+    // Use persisted, owner-verified conversation history rather than trusting client-supplied assistant turns.
+    const stored = await db.collection('messages').find({ conversationId: conversationObjectId })
+      .sort({ createdAt: -1, _id: -1 }).limit(12).toArray();
+    const history = stored.reverse().filter(message => ['user', 'assistant'].includes(message.role) && typeof message.text === 'string')
+      .map(message => ({ role: message.role, content: message.text }));
 
     const result = streamText({
       model: openrouter.chat(config.model),
@@ -172,9 +173,9 @@ ANSWER STYLE FOR PRODUCT AVAILABILITY:
       assistantText += chunk;
       res.write(chunk);
     }
-    res.end();
     if (assistantText.trim()) await db.collection('messages').insertOne({ conversationId: conversationObjectId, role: 'assistant', text: assistantText, createdAt: new Date() });
     await db.collection('conversations').updateOne({ _id: conversationObjectId }, { $set: { updatedAt: new Date() } });
+    res.end();
     console.log('Chat response stream completed.');
   } catch (error) {
     console.error('Chat request failed:', error.message);

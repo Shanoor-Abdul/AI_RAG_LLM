@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { ObjectId } from 'mongodb';
 import { getDatabase } from '../db.js';
+import { normalizeConversationTitle } from '../services/conversationTitle.js';
 
 const router = Router();
 const ownerQuery = (id, userId) => ({ _id: new ObjectId(id), userId: new ObjectId(userId) });
@@ -31,6 +32,21 @@ router.get('/:id', async (req, res, next) => {
     if (!conversation) return res.status(404).json({ error: 'Conversation not found.' });
     const messages = await db.collection('messages').find({ conversationId: conversation._id }).sort({ createdAt: 1 }).toArray();
     res.json({ conversation, messages: messages.map(({ _id, role, text, attachments, createdAt }) => ({ id: _id.toString(), role, parts: [{ type: 'text', text }], attachments: attachments || [], createdAt })) });
+  } catch (error) { next(error); }
+});
+
+router.patch('/:id', async (req, res, next) => {
+  try {
+    if (!ObjectId.isValid(req.params.id)) return res.status(400).json({ error: 'Invalid conversation ID.' });
+    const title = normalizeConversationTitle(req.body?.title);
+    if (!title) return res.status(400).json({ error: 'Enter a title between 1 and 100 characters.' });
+    const conversation = await getDatabase().collection('conversations').findOneAndUpdate(
+      ownerQuery(req.params.id, req.user.sub),
+      { $set: { title, updatedAt: new Date() } },
+      { returnDocument: 'after', projection: { title: 1, createdAt: 1, updatedAt: 1 } }
+    );
+    if (!conversation) return res.status(404).json({ error: 'Conversation not found.' });
+    res.json({ conversation });
   } catch (error) { next(error); }
 });
 

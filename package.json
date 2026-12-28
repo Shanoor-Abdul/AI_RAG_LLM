@@ -5,6 +5,7 @@
   "workspaces": ["client", "server"],
   "scripts": {
     "dev": "concurrently -n API,WEB -c blue,green \"npm run dev -w server\" \"npm run dev -w client\"",
+    "test": "node --test server/test/*.test.js",
     "build": "npm run build -w client",
     "start": "npm run start -w server"
   },
